@@ -38,7 +38,7 @@ LIVE_COLUMNS = [
 ]
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=2, show_spinner=False)
 def _cached_sample_manifest(data_dir, fingerprint):
     import pandas as pd
 
@@ -59,7 +59,7 @@ def _cached_sample_manifest(data_dir, fingerprint):
     return assets, metadata
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=64, show_spinner=False)
 def _cached_extract_audio_features(audio_data, suffix):
     from audio_engine import extract_audio_features
 
@@ -77,14 +77,30 @@ def _cached_extract_audio_features(audio_data, suffix):
                 logger.warning("Could not remove cached audio input: %s", error)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=256, show_spinner=False)
+def _cached_image_quality(image_data):
+    from audio_engine import check_image_quality
+
+    return check_image_quality(io.BytesIO(image_data))
+
+
+@st.cache_data(max_entries=4, show_spinner=False)
+def _cached_spectrogram_fig(audio_data, suffix):
+    from audio_engine import generate_spectrogram_fig
+
+    asset = {"name": f"cached-input{suffix or '.wav'}", "data": audio_data}
+    with local_asset_path(asset) as path:
+        return generate_spectrogram_fig(path)
+
+
+@st.cache_data(max_entries=8, show_spinner=False)
 def _cached_analyze_dataset(records):
     from ml_engine import analyze_dataset
 
     return analyze_dataset(records)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(max_entries=2, show_spinner=False)
 def _cached_ghost_analysis(_data_dir, fingerprint):
     from ghost_engine import run_ghost_analysis
 
@@ -660,15 +676,6 @@ def refresh_telemetry():
     warnings = []
     if st.session_state.get("canopy_analysis") is None:
         warnings.extend(ensure_acoustic_analysis())
-    elif st.session_state.get("canopy_audio_assets"):
-        warnings.extend(
-            run_acoustic_analysis(
-                st.session_state.canopy_audio_assets,
-                st.session_state.canopy_image_assets,
-                st.session_state.canopy_metadata_df,
-                source=st.session_state.canopy_data_source,
-            )
-        )
     if st.session_state.get("ghost_results") is not None:
         _load_local_occupancy()
     st.session_state["last_synced_at"] = datetime.now(timezone.utc)

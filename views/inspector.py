@@ -1,30 +1,29 @@
 import logging
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-import pandas as pd
-import plotly.express as px
 import streamlit as st
 
-from audio_engine import check_image_quality, generate_spectrogram_fig
 from i18n import t
 from ui_components import render_page_banner
 from views.common import (
+    _cached_image_quality,
+    _cached_spectrogram_fig,
     asset_bytes,
     display_metadata,
     ensure_acoustic_analysis,
-    local_asset_path,
 )
 
 
 logger = logging.getLogger(__name__)
 
 
-def _feature_charts(features):
-    values = list(features) if features is not None else []
+@st.cache_data(max_entries=16, show_spinner=False)
+def _feature_figures(values):
+    import pandas as pd
+    import plotly.express as px
+
     if len(values) < 34:
-        st.info("Feature breakdown is unavailable for this recording.")
-        return
+        return None
 
     mfcc = pd.DataFrame(
         {
@@ -44,37 +43,46 @@ def _feature_charts(features):
             "Mean": [values[index] for index in spectral_indices],
         }
     )
+    mfcc_figure = px.bar(
+        mfcc,
+        x="Coefficient",
+        y="Mean",
+        template="plotly_white",
+        color_discrete_sequence=["#166534"],
+        title="Mean MFCC coefficients",
+    )
+    mfcc_figure.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        margin=dict(l=10, r=10, t=48, b=10),
+    )
+    spectral_figure = px.bar(
+        spectral,
+        x="Feature",
+        y="Mean",
+        template="plotly_white",
+        color_discrete_sequence=["#64748B"],
+        title="Mean spectral descriptors",
+    )
+    spectral_figure.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        margin=dict(l=10, r=10, t=48, b=10),
+    )
+    return mfcc_figure, spectral_figure
+
+
+def _feature_charts(features):
+    values = tuple(float(value) for value in features) if features is not None else ()
+    figures = _feature_figures(values)
+    if figures is None:
+        st.info("Feature breakdown is unavailable for this recording.")
+        return
+
     columns = st.columns(2)
-    with columns[0]:
-        figure = px.bar(
-            mfcc,
-            x="Coefficient",
-            y="Mean",
-            template="plotly_white",
-            color_discrete_sequence=["#166534"],
-            title="Mean MFCC coefficients",
-        )
-        figure.update_layout(
-            paper_bgcolor="#FFFFFF",
-            plot_bgcolor="#FFFFFF",
-            margin=dict(l=10, r=10, t=48, b=10),
-        )
-        st.plotly_chart(figure, width="stretch")
-    with columns[1]:
-        figure = px.bar(
-            spectral,
-            x="Feature",
-            y="Mean",
-            template="plotly_white",
-            color_discrete_sequence=["#64748B"],
-            title="Mean spectral descriptors",
-        )
-        figure.update_layout(
-            paper_bgcolor="#FFFFFF",
-            plot_bgcolor="#FFFFFF",
-            margin=dict(l=10, r=10, t=48, b=10),
-        )
-        st.plotly_chart(figure, width="stretch")
+    for column, figure in zip(columns, figures):
+        with column:
+            st.plotly_chart(figure, width="stretch")
 
 
 def render():
@@ -142,9 +150,13 @@ def render():
 
             st.markdown(f"#### {t('section_spectrogram')}")
             try:
-                with local_asset_path(asset) as path:
-                    figure = generate_spectrogram_fig(path)
+                figure = _cached_spectrogram_fig(
+                    asset_bytes(asset),
+                    Path(asset["name"]).suffix or ".wav",
+                )
                 st.pyplot(figure, clear_figure=True)
+                import matplotlib.pyplot as plt
+
                 plt.close(figure)
             except Exception as error:
                 logger.exception("Could not render the signal spectrogram")
@@ -166,8 +178,7 @@ def render():
             with column:
                 with st.container(border=True):
                     try:
-                        with local_asset_path(asset) as path:
-                            quality = check_image_quality(path)
+                        quality = _cached_image_quality(asset_bytes(asset))
                         st.image(
                             asset_bytes(asset),
                             caption=asset["name"],

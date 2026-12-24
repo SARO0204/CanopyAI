@@ -33,11 +33,6 @@ _INSTRUCTIONS = {
 _LANGUAGE_NAMES = {"EN": "English", "TA": "Tamil", "HI": "Hindi"}
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def _cache_chat_response(question, context_hash, language, response_text):
-    return response_text
-
-
 def _cached_chat_response(question, context_hash, language):
     cache = st.session_state.get("canopy_chat_response_cache", {})
     key = (question, context_hash, language)
@@ -52,21 +47,15 @@ def _cached_chat_response(question, context_hash, language):
 
 
 def _remember_chat_response(question, context_hash, language, response_text):
-    cached_text = _cache_chat_response(
-        question,
-        context_hash,
-        language,
-        response_text,
-    )
     cache = st.session_state.setdefault("canopy_chat_response_cache", {})
     cache[(question, context_hash, language)] = (
         time.monotonic() + 300,
-        cached_text,
+        response_text,
     )
     while len(cache) > 64:
         oldest_key = min(cache, key=lambda key: cache[key][0])
         del cache[oldest_key]
-    return cached_text
+    return response_text
 
 
 def _get_api_key():
@@ -74,6 +63,14 @@ def _get_api_key():
     return api_key.strip("\"'").strip()
 
 
+@st.cache_resource(show_spinner=False)
+def _get_adaption_client(api_key):
+    from adaption import Adaption
+
+    return Adaption(api_key=api_key)
+
+
+@st.cache_data(ttl=30, show_spinner=False)
 def get_adaption_status():
     try:
         load_dotenv(
@@ -541,9 +538,7 @@ def ask_canopy_ai(question, analysis_context, language="EN", stream=False):
 
         chunks = []
         try:
-            from adaption import Adaption
-
-            client = Adaption(api_key=api_key)
+            client = _get_adaption_client(api_key)
             request = {
                 "model": "qwen3.5-397b",
                 "instructions": _language_instructions(language),

@@ -3,10 +3,7 @@ import math
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
-from sklearn.decomposition import PCA
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics.pairwise import cosine_similarity
+import streamlit as st
 
 
 logger = logging.getLogger(__name__)
@@ -116,6 +113,7 @@ def _ecological_note(
     return "; ".join(notes)
 
 
+@st.cache_data(max_entries=32, show_spinner=False)
 def _project_features(scaled_features):
     sample_count, feature_count = scaled_features.shape
     coordinates = np.zeros((sample_count, 2), dtype=float)
@@ -124,6 +122,8 @@ def _project_features(scaled_features):
 
     component_count = min(2, sample_count, feature_count)
     try:
+        from sklearn.decomposition import PCA
+
         projected = PCA(n_components=component_count).fit_transform(scaled_features)
         coordinates[:, :component_count] = projected
     except (ValueError, np.linalg.LinAlgError) as error:
@@ -131,12 +131,15 @@ def _project_features(scaled_features):
     return np.nan_to_num(coordinates, nan=0.0, posinf=0.0, neginf=0.0)
 
 
+@st.cache_data(max_entries=32, show_spinner=False)
 def _cluster_unknowns(scaled_features, indices):
     if len(indices) <= 1:
         return np.zeros(len(indices), dtype=int)
 
     cluster_count = min(len(indices), max(1, int(np.sqrt(len(indices)))))
     try:
+        from sklearn.cluster import KMeans
+
         return KMeans(
             n_clusters=cluster_count,
             random_state=0,
@@ -149,6 +152,9 @@ def _cluster_unknowns(scaled_features, indices):
 
 def analyze_dataset(records):
     """Triage recordings, cluster novel candidates, and score discoveries."""
+    from sklearn.metrics.pairwise import cosine_similarity
+    from sklearn.preprocessing import StandardScaler
+
     if records is None:
         record_list = []
     elif isinstance(records, dict):

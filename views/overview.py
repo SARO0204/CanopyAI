@@ -21,6 +21,73 @@ TRIAGE_COLORS = {
 }
 
 
+@st.cache_data(ttl=300, max_entries=32, show_spinner=False)
+def _triage_figure(distribution, title):
+    import plotly.express as px
+
+    figure = px.bar(
+        distribution,
+        x="Triage Category",
+        y="Detections",
+        color="Triage Category",
+        color_discrete_map=TRIAGE_COLORS,
+        template="plotly_white",
+        title=title,
+    )
+    figure.update_layout(
+        showlegend=False,
+        margin=dict(l=12, r=12, t=48, b=8),
+        xaxis_title=None,
+        yaxis_title="Recordings",
+    )
+    return figure
+
+
+@st.cache_data(ttl=300, max_entries=32, show_spinner=False)
+def _activity_figure(activity_chart, title):
+    import plotly.express as px
+
+    figure = px.line(
+        activity_chart,
+        x="time",
+        y="detections",
+        color="habitat",
+        markers=True,
+        template="plotly_white",
+        title=title,
+        color_discrete_sequence=["#166534", "#2563EB", "#D97706", "#64748B"],
+    )
+    figure.update_layout(
+        margin=dict(l=12, r=12, t=48, b=8),
+        xaxis_title=None,
+        yaxis_title="Detections",
+    )
+    return figure
+
+
+@st.cache_data(ttl=300, max_entries=32, show_spinner=False)
+def _signal_figure(signal_data, title):
+    import plotly.express as px
+
+    figure = px.scatter(
+        signal_data,
+        x="dominant_freq_hz",
+        y="signal_clarity",
+        color="triage_category",
+        color_discrete_map=TRIAGE_COLORS,
+        hover_name="filename",
+        hover_data=["habitat", "sensor_node"],
+        template="plotly_white",
+        title=title,
+    )
+    figure.update_layout(
+        margin=dict(l=12, r=12, t=48, b=8),
+        xaxis_title="Dominant frequency (Hz)",
+        yaxis_title="Signal clarity",
+    )
+    return figure
+
+
 def _metric_card(label, value, help_text=None):
     help_attribute = f'title="{help_text}"' if help_text else ""
     st.markdown(
@@ -79,8 +146,6 @@ def run():
         run_every=3 if st.session_state.get("live_telemetry_enabled", False) else None
     )
     def telemetry_dashboard():
-        import plotly.express as px
-
         live_df = st.session_state.get("live_df")
         if live_df is None:
             live_df = pd.DataFrame(columns=LIVE_COLUMNS)
@@ -212,21 +277,7 @@ def run():
                     ],
                 }
             )
-            figure = px.bar(
-                distribution,
-                x="Triage Category",
-                y="Detections",
-                color="Triage Category",
-                color_discrete_map=TRIAGE_COLORS,
-                template="plotly_white",
-                title=t("chart_triage"),
-            )
-            figure.update_layout(
-                showlegend=False,
-                margin=dict(l=12, r=12, t=48, b=8),
-                xaxis_title=None,
-                yaxis_title="Recordings",
-            )
+            figure = _triage_figure(distribution, t("chart_triage"))
             st.plotly_chart(figure, width="stretch")
 
         with charts[1]:
@@ -238,20 +289,9 @@ def run():
                     .size()
                     .reset_index(name="detections")
                 )
-                figure = px.line(
+                figure = _activity_figure(
                     activity_chart,
-                    x="time",
-                    y="detections",
-                    color="habitat",
-                    markers=True,
-                    template="plotly_white",
-                    title=t("chart_habitat"),
-                    color_discrete_sequence=["#166534", "#2563EB", "#D97706", "#64748B"],
-                )
-                figure.update_layout(
-                    margin=dict(l=12, r=12, t=48, b=8),
-                    xaxis_title=None,
-                    yaxis_title="Detections",
+                    t("chart_habitat"),
                 )
                 st.plotly_chart(figure, width="stretch")
             else:
@@ -272,21 +312,18 @@ def run():
                 subset=["signal_clarity", "dominant_freq_hz"]
             )
             if not signal_data.empty:
-                figure = px.scatter(
-                    signal_data,
-                    x="dominant_freq_hz",
-                    y="signal_clarity",
-                    color="triage_category",
-                    color_discrete_map=TRIAGE_COLORS,
-                    hover_name="filename",
-                    hover_data=["habitat", "sensor_node"],
-                    template="plotly_white",
-                    title=t("chart_signal"),
-                )
-                figure.update_layout(
-                    margin=dict(l=12, r=12, t=48, b=8),
-                    xaxis_title="Dominant frequency (Hz)",
-                    yaxis_title="Signal clarity",
+                figure = _signal_figure(
+                    signal_data[
+                        [
+                            "dominant_freq_hz",
+                            "signal_clarity",
+                            "triage_category",
+                            "filename",
+                            "habitat",
+                            "sensor_node",
+                        ]
+                    ],
+                    t("chart_signal"),
                 )
                 st.plotly_chart(figure, width="stretch")
             else:

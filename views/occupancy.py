@@ -1,10 +1,112 @@
-import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 from i18n import t
 from ui_components import render_page_banner
 from views.common import ensure_occupancy_analysis
+
+
+@st.cache_data(ttl=300, max_entries=8, show_spinner=False)
+def _trend_figure(trends):
+    import plotly.express as px
+
+    regional_trends = trends.groupby("region", as_index=False).agg(
+        raw_trend=("raw_trend", "mean"),
+        corrected_trend=("corrected_trend", "mean"),
+    )
+    chart_data = regional_trends.melt(
+        id_vars="region",
+        value_vars=["raw_trend", "corrected_trend"],
+        var_name="trend_measure",
+        value_name="mean_change",
+    )
+    chart_data["trend_measure"] = chart_data["trend_measure"].map(
+        {
+            "raw_trend": "Raw detection trend",
+            "corrected_trend": "Bias-corrected occupancy trend",
+        }
+    )
+    figure = px.bar(
+        chart_data,
+        x="region",
+        y="mean_change",
+        color="trend_measure",
+        barmode="group",
+        template="plotly_white",
+        color_discrete_map={
+            "Raw detection trend": "#64748B",
+            "Bias-corrected occupancy trend": "#166534",
+        },
+        labels={
+            "region": "Region",
+            "mean_change": "Mean change (late minus early)",
+            "trend_measure": "Measure",
+        },
+    )
+    figure.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        margin=dict(l=10, r=10, t=25, b=10),
+    )
+    return figure
+
+
+@st.cache_data(ttl=300, max_entries=8, show_spinner=False)
+def _wave_figure(occupancy):
+    import plotly.express as px
+
+    wave_summary = occupancy.groupby(
+        ["wave", "site_split"],
+        as_index=False,
+    ).agg(
+        pred_occupancy=("pred_occupancy", "mean"),
+        pred_uncertainty=("pred_uncertainty", "mean"),
+        row_count=("site_id", "size"),
+    )
+    wave_order = sorted(
+        wave_summary["wave"].unique(),
+        key=lambda wave: int(str(wave)[1:])
+        if str(wave).startswith("W") and str(wave)[1:].isdigit()
+        else 0,
+    )
+    long_data = wave_summary.melt(
+        id_vars=["wave", "site_split"],
+        value_vars=["pred_occupancy", "pred_uncertainty"],
+        var_name="measure",
+        value_name="probability",
+    )
+    long_data["measure"] = long_data["measure"].map(
+        {
+            "pred_occupancy": "Predicted occupancy",
+            "pred_uncertainty": "Prediction uncertainty",
+        }
+    )
+    figure = px.line(
+        long_data,
+        x="wave",
+        y="probability",
+        color="measure",
+        line_dash="site_split",
+        markers=True,
+        category_orders={"wave": wave_order},
+        color_discrete_map={
+            "Predicted occupancy": "#166534",
+            "Prediction uncertainty": "#D97706",
+        },
+        template="plotly_white",
+        labels={
+            "wave": "Survey wave",
+            "probability": "Mean probability",
+            "measure": "Metric",
+            "site_split": "Site cohort",
+        },
+    )
+    figure.update_layout(
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        yaxis_range=[0, 1],
+        margin=dict(l=10, r=10, t=25, b=10),
+    )
+    return figure
 
 
 def render():
@@ -28,6 +130,8 @@ def render():
     if result is None:
         st.info("Add an occupancy dataset in Data Ingestion to begin.")
         return
+
+    import pandas as pd
 
     occupancy = result.get("occupancy_df", pd.DataFrame())
     trends = result.get("trends_df", pd.DataFrame())
@@ -68,102 +172,14 @@ def render():
     if trends.empty:
         st.info("No trend rows are available.")
     else:
-        regional_trends = trends.groupby("region", as_index=False).agg(
-            raw_trend=("raw_trend", "mean"),
-            corrected_trend=("corrected_trend", "mean"),
-        )
-        chart_data = regional_trends.melt(
-            id_vars="region",
-            value_vars=["raw_trend", "corrected_trend"],
-            var_name="trend_measure",
-            value_name="mean_change",
-        )
-        chart_data["trend_measure"] = chart_data["trend_measure"].map(
-            {
-                "raw_trend": "Raw detection trend",
-                "corrected_trend": "Bias-corrected occupancy trend",
-            }
-        )
-        figure = px.bar(
-            chart_data,
-            x="region",
-            y="mean_change",
-            color="trend_measure",
-            barmode="group",
-            template="plotly_white",
-            color_discrete_map={
-                "Raw detection trend": "#64748B",
-                "Bias-corrected occupancy trend": "#166534",
-            },
-            labels={
-                "region": "Region",
-                "mean_change": "Mean change (late minus early)",
-                "trend_measure": "Measure",
-            },
-        )
-        figure.update_layout(
-            paper_bgcolor="#FFFFFF",
-            plot_bgcolor="#FFFFFF",
-            margin=dict(l=10, r=10, t=25, b=10),
-        )
+        figure = _trend_figure(trends)
         st.plotly_chart(figure, width="stretch")
 
     st.markdown(f"### {t('section_wave')}")
     if occupancy.empty:
         st.info("No occupancy predictions are available.")
     else:
-        wave_summary = occupancy.groupby(
-            ["wave", "site_split"],
-            as_index=False,
-        ).agg(
-            pred_occupancy=("pred_occupancy", "mean"),
-            pred_uncertainty=("pred_uncertainty", "mean"),
-            row_count=("site_id", "size"),
-        )
-        wave_order = sorted(
-            wave_summary["wave"].unique(),
-            key=lambda wave: int(str(wave)[1:])
-            if str(wave).startswith("W") and str(wave)[1:].isdigit()
-            else 0,
-        )
-        long_data = wave_summary.melt(
-            id_vars=["wave", "site_split"],
-            value_vars=["pred_occupancy", "pred_uncertainty"],
-            var_name="measure",
-            value_name="probability",
-        )
-        long_data["measure"] = long_data["measure"].map(
-            {
-                "pred_occupancy": "Predicted occupancy",
-                "pred_uncertainty": "Prediction uncertainty",
-            }
-        )
-        figure = px.line(
-            long_data,
-            x="wave",
-            y="probability",
-            color="measure",
-            line_dash="site_split",
-            markers=True,
-            category_orders={"wave": wave_order},
-            color_discrete_map={
-                "Predicted occupancy": "#166534",
-                "Prediction uncertainty": "#D97706",
-            },
-            template="plotly_white",
-            labels={
-                "wave": "Survey wave",
-                "probability": "Mean probability",
-                "measure": "Metric",
-                "site_split": "Site cohort",
-            },
-        )
-        figure.update_layout(
-            paper_bgcolor="#FFFFFF",
-            plot_bgcolor="#FFFFFF",
-            yaxis_range=[0, 1],
-            margin=dict(l=10, r=10, t=25, b=10),
-        )
+        figure = _wave_figure(occupancy)
         st.plotly_chart(figure, width="stretch")
 
     if not regions.empty:

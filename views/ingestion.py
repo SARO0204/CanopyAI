@@ -1,5 +1,4 @@
 import hashlib
-import io
 import logging
 import math
 
@@ -10,6 +9,7 @@ from i18n import t
 from ui_components import render_page_banner
 from views.common import (
     GHOST_DATA_DIR,
+    _cached_image_quality,
     asset_bytes,
     ensure_occupancy_analysis,
     read_metadata_upload,
@@ -48,13 +48,6 @@ def _has_current_ingestion_analysis():
         and st.session_state.get("ingestion_upload_signature", "")
         == st.session_state.get("ingestion_analyzed_signature", "")
     )
-
-
-@st.cache_data(show_spinner=False)
-def _cached_image_quality(image_data):
-    from audio_engine import check_image_quality
-
-    return check_image_quality(io.BytesIO(image_data))
 
 
 def _finite_number(value):

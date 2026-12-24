@@ -8,6 +8,8 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+import streamlit as st
+
 
 DATABASE_PATH = Path(__file__).resolve().parent / "canopy_users.db"
 PASSWORD_ITERATIONS = 600_000
@@ -54,6 +56,7 @@ def _profile_from_row(row):
     }
 
 
+@st.cache_resource(show_spinner=False)
 def initialize_auth_store():
     with _INITIALIZE_LOCK:
         with closing(_connect()) as connection:
@@ -99,6 +102,7 @@ def initialize_auth_store():
                     ),
                 )
                 connection.commit()
+    return True
 
 
 def _validated_registration(full_name, organization, email, password, role):

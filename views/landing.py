@@ -47,9 +47,9 @@ _WORKFLOW = (
 )
 
 
-def _style_landing_page():
-    st.markdown(
-        dedent("""
+@st.cache_data(max_entries=1, show_spinner=False)
+def _landing_style_markup():
+    return dedent("""
         <style>
         .stApp {
             font-size: clamp(.92rem, calc(.88rem + .2vw), 1rem);
@@ -475,9 +475,11 @@ def _style_landing_page():
             .lp-hero-actions { gap: .65rem; }
         }
         </style>
-        """),
-        unsafe_allow_html=True,
-    )
+        """)
+
+
+def _style_landing_page():
+    st.markdown(_landing_style_markup(), unsafe_allow_html=True)
 
 
 def _render_navigation():

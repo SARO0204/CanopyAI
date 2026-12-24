@@ -12,9 +12,9 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def _apply_primary_button_contrast_styles():
-    st.markdown(
-        dedent("""
+@st.cache_data(max_entries=1, show_spinner=False)
+def _primary_button_contrast_markup():
+    return dedent("""
         <style>
         :is(
             .stButton > button[kind="primary"],
@@ -76,14 +76,16 @@ def _apply_primary_button_contrast_styles():
             opacity: .65 !important;
         }
         </style>
-        """),
-        unsafe_allow_html=True,
-    )
+        """)
 
 
-def _apply_enterprise_styles():
-    st.markdown(
-        dedent("""
+def _apply_primary_button_contrast_styles():
+    st.markdown(_primary_button_contrast_markup(), unsafe_allow_html=True)
+
+
+@st.cache_data(max_entries=1, show_spinner=False)
+def _enterprise_style_markup():
+    return dedent("""
         <style>
         #MainMenu, footer, [data-testid="stDeployButton"] { visibility: hidden; }
         .stApp {
@@ -581,15 +583,17 @@ def _apply_enterprise_styles():
             }
         }
         </style>
-        """),
-        unsafe_allow_html=True,
-    )
+        """)
+
+
+def _apply_enterprise_styles():
+    st.markdown(_enterprise_style_markup(), unsafe_allow_html=True)
     _apply_primary_button_contrast_styles()
 
 
-def _apply_public_styles():
-    st.markdown(
-        dedent("""
+@st.cache_data(max_entries=1, show_spinner=False)
+def _public_style_markup():
+    return dedent("""
         <style>
         #MainMenu, footer, [data-testid="stDeployButton"] { display: none !important; }
         header[data-testid="stHeader"],
@@ -631,9 +635,11 @@ def _apply_public_styles():
             min-height: 40px;
         }
         </style>
-        """),
-        unsafe_allow_html=True,
-    )
+        """)
+
+
+def _apply_public_styles():
+    st.markdown(_public_style_markup(), unsafe_allow_html=True)
     _apply_primary_button_contrast_styles()
 
 

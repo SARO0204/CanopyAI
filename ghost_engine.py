@@ -5,13 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import Bounds, LinearConstraint, milp
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.dummy import DummyClassifier
-from sklearn.impute import SimpleImputer
-from sklearn.metrics import brier_score_loss, roc_auc_score
-from sklearn.model_selection import GroupShuffleSplit
-from sklearn.pipeline import make_pipeline
+import streamlit as st
 
 
 logger = logging.getLogger(__name__)
@@ -644,6 +638,11 @@ def _model_features(panel):
 
 
 def _make_classifier(labels):
+    from sklearn.dummy import DummyClassifier
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.impute import SimpleImputer
+    from sklearn.pipeline import make_pipeline
+
     if np.unique(labels).size < 2:
         estimator = DummyClassifier(strategy="constant", constant=int(labels[0]))
     else:
@@ -682,6 +681,9 @@ def _positive_probability(model, features):
 
 
 def _fit_occupancy_model(panel, cal_site_ids, warnings):
+    from sklearn.metrics import brier_score_loss, roc_auc_score
+    from sklearn.model_selection import GroupShuffleSplit
+
     feature_matrix = _model_features(panel)
     targets = pd.to_numeric(panel["reference_occupied"], errors="coerce")
     cal_mask = panel["site_id"].isin(cal_site_ids) & targets.isin([0, 1])
@@ -975,7 +977,10 @@ def _greedy_fallback(site_scores, budget, regions):
     return chosen
 
 
+@st.cache_data(max_entries=8, show_spinner=False)
 def _optimize_sites(site_scores, budget=30.0, min_per_region=2):
+    from scipy.optimize import Bounds, LinearConstraint, milp
+
     sites_per_region = {
         str(region): 0 for region in sorted(site_scores["region"].dropna().unique())
     }
