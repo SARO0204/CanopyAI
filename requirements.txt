@@ -1,0 +1,13 @@
+streamlit
+librosa
+scikit-learn
+plotly
+pandas
+numpy
+scipy
+pillow
+opencv-python-headless
+requests
+python-dotenv
+matplotlib
+adaption

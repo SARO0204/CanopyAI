@@ -1,0 +1,7 @@
+"filename","timestamp","location","habitat","temperature_c","known_label"
+"bird_call_01.wav","2026-12-21T14:32:53+00:00","Demo reserve sector 1","Forest edge","22.4","rhythmic bird call"
+"bird_call_02.wav","2026-12-21T14:37:53+00:00","Demo reserve sector 2","Wetland clearing","24.1","rhythmic bird call"
+"bird_call_03.wav","2026-12-21T14:42:53+00:00","Demo reserve sector 3","Canopy trail","20.8","rhythmic bird call"
+"animal_call_01.wav","2026-12-21T14:47:53+00:00","Demo reserve sector 4","Forest edge","21.7",""
+"animal_call_02.wav","2026-12-21T14:52:53+00:00","Demo reserve sector 5","Wetland clearing","23.2",""
+"wind_rain_01.wav","2026-12-21T14:57:53+00:00","Demo reserve sector 6","Canopy trail","19.6","wind/rain"

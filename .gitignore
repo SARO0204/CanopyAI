@@ -1,0 +1,17 @@
+.env
+.streamlit/secrets.toml
+
+canopy_users.db
+*.db
+*.sqlite3
+*-shm
+*-wal
+
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+
+make_samples.py
+canopyai_demo_samples.zip
